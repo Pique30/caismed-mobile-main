@@ -12,7 +12,7 @@ import { BuscarScreen, ConsultasScreen, DetalheConsultaScreen, InicioScreen, Not
 import { AgendarScreen } from '../screens/agendar';
 import { TriagemScreen } from '../screens/triagem';
 import { AgendaProScreen } from '../screens/profissional';
-import { AdminProfissionaisScreen } from '../screens/admin';
+import { AdminProfissionaisScreen, AdminTicketsScreen } from '../screens/admin';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -32,6 +32,7 @@ const ITENS_PROFISSIONAL = [
 ];
 const ITENS_ADMIN = [
   ['ProfissionaisAdmin', AdminProfissionaisScreen, 'Profissionais', 'people'],
+  ['TicketsAdmin', AdminTicketsScreen, 'Tickets', 'mail'],
   ['PerfilAdmin', PerfilScreen, 'Perfil', 'person'],
 ];
 

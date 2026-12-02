@@ -42,6 +42,7 @@ function semente() {
     consultas: [],
     triagens: [],
     notificacoes: [],
+    tickets: [],
     tokens: {},
   };
 }
@@ -205,6 +206,31 @@ export async function mockRequest(method, path, body, token) {
     const t = uid(); db.tokens[t] = { perfil, id: u.id }; await salvar(db);
     return { token: t, usuario: { id: u.id, nome: u.nome, perfil } };
   }
+  if (R('POST', '/auth/esqueci-senha')) {
+    const { perfil = 'paciente', identificador = '', observacao = '' } = body || {};
+    const ident = String(identificador).trim();
+    if (ident.length < 2) throw new ApiError(422, 'Informe seu CPF ou matrícula.');
+    const u = perfil === 'paciente'
+      ? db.pacientes.find((p) => p.cpf === soDigitos(ident))
+      : db.profissionais.find((p) => p.matricula === ident);
+    db.tickets = db.tickets || [];
+    db.tickets.unshift({
+      id: uid(),
+      usuarioId: u ? u.id : null,
+      usuarioNome: u ? u.nome : null,
+      perfil,
+      identificadorInformado: ident,
+      emailDestino: u ? u.email : null,
+      observacao: String(observacao || '').trim(),
+      status: 'pendente',
+      novaSenhaTemporaria: null,
+      emailStatus: null,
+      criadoEm: agora(),
+      resolvidoEm: null,
+    });
+    await salvar(db);
+    return { ok: true, message: 'Se os dados informados estiverem corretos, sua solicitação foi encaminhada ao administrador.' };
+  }
   if (R('GET', '/especialidades')) return ESPECIALIDADES;
   if (R('GET', '/clinicas')) { const t = semAcento(q.q); return CLINICAS.filter((c) => !t || semAcento(`${c.nome} ${c.bairro} ${c.cidade}`).includes(t)); }
 
@@ -253,6 +279,31 @@ export async function mockRequest(method, path, body, token) {
     await salvar(db);
     const { senha: _s, disp: _d, ...out } = novo;
     return { ...out, ativo: true, clinicas: clinicaId ? [clinicaId] : [], proximo: null };
+  }
+  if (R('GET', '/admin/tickets')) {
+    eh('admin');
+    const lista = db.tickets || [];
+    return q.status ? lista.filter((t) => t.status === q.status) : lista;
+  }
+  if ((x = R('POST', '/admin/tickets/([^/]+)/resolver'))) {
+    eh('admin');
+    const t = (db.tickets || []).find((item) => item.id === x[1]);
+    if (!t) throw new ApiError(404, 'Ticket não encontrado.');
+    if (t.status !== 'pendente') throw new ApiError(400, 'Este ticket já foi processado.');
+    const { acao, senhaTemporaria } = body || {};
+    if (acao === 'rejeitar') {
+      t.status = 'rejeitado'; t.resolvidoEm = agora(); t.emailStatus = 'nao_aplicavel';
+      await salvar(db);
+      return { ticket: t, email: { enviado: false, modo: 'nao_aplicavel', detalhe: 'Ticket rejeitado.' }, message: 'Ticket rejeitado com sucesso.' };
+    }
+    const lista = t.perfil === 'paciente' ? db.pacientes : db.profissionais;
+    const u = lista.find((item) => item.id === t.usuarioId);
+    if (!u) throw new ApiError(400, 'Não há usuário vinculado a este identificador.');
+    const novaSenha = (senhaTemporaria || '').trim() || `Cais@${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    u.senha = novaSenha;
+    t.status = 'resolvido'; t.novaSenhaTemporaria = novaSenha; t.emailStatus = 'fallback'; t.resolvidoEm = agora();
+    await salvar(db);
+    return { ticket: t, email: { enviado: false, modo: 'fallback', detalhe: 'Modo demonstração (fallback).' }, message: 'Ticket aprovado! Senha atualizada (modo fallback).' };
   }
   if (R('PUT', '/pacientes/me')) { eh('paciente'); const p = db.pacientes.find((y) => y.id === sessao.id); ['nome', 'telefone', 'email', 'nascimento'].forEach((k) => body[k] !== undefined && (p[k] = body[k])); if (body.senha) p.senha = body.senha; await salvar(db); const { senha, ...r } = p; return { ...r, perfil: 'paciente' }; }
   if (R('GET', '/profissionais')) {

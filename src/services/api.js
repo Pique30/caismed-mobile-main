@@ -38,6 +38,7 @@ async function request(method, path, body) {
 export const api = {
   registrar: (d) => request('POST', '/auth/register', d),
   login: (d) => request('POST', '/auth/login', d),
+  esqueciSenha: (d) => request('POST', '/auth/esqueci-senha', d),
   eu: () => request('GET', '/auth/me'),
   atualizarPerfil: (d) => request('PUT', '/pacientes/me', d),
   especialidades: () => request('GET', '/especialidades'),
@@ -55,5 +56,7 @@ export const api = {
   lerNotificacoes: () => request('PATCH', '/notificacoes/ler-todas'),
   adminProfissionais: () => request('GET', '/admin/profissionais'),
   criarProfissional: (d) => request('POST', '/admin/profissionais', d),
+  adminTickets: (status = '') => request('GET', `/admin/tickets${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  resolverTicket: (id, d) => request('POST', `/admin/tickets/${id}/resolver`, d),
 };
 export { ApiError };
