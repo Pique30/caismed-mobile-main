@@ -128,20 +128,28 @@ function BlocoResultado({ triagem, navigation }) {
                   </View>
                 ))}
               </View>
-            ) : null}
+            ) : (
+              <View style={{ backgroundColor: colors.warnBg, borderRadius: 12, padding: 12 }}>
+                <T size={14} weight="700" color={colors.warn}>
+                  {r.avisoProfissionais || 'Ainda não há profissionais cadastrados para esta especialidade no momento.'}
+                </T>
+              </View>
+            )}
 
-            <Button
-              small
-              variant={medicos.length > 0 ? 'outline' : 'primary'}
-              title={medicos.length > 0 ? `Ver opções em ${x.nome}` : `Agendar ${x.nome}`}
-              icon="calendar"
-              onPress={() =>
-                navigation.navigate('Agendar', {
-                  especialidade: x.especialidade,
-                  triagemId: triagem.id,
-                })
-              }
-            />
+            {medicos.length > 0 ? (
+              <Button
+                small
+                variant="outline"
+                title={`Ver opções em ${x.nome}`}
+                icon="calendar"
+                onPress={() =>
+                  navigation.navigate('Agendar', {
+                    especialidade: x.especialidade,
+                    triagemId: triagem.id,
+                  })
+                }
+              />
+            ) : null}
           </Card>
         );
       })}

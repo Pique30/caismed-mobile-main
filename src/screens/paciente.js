@@ -93,7 +93,7 @@ export function BuscarScreen({ navigation }) {
       <Segmented opcoes={[{ id: 'prof', label: 'Profissionais' }, { id: 'esp', label: 'Especialidades' }, { id: 'clin', label: 'Clínicas' }]} valor={aba} onChange={setAba} />
       <View style={{ gap: 10, marginTop: 14 }}>
         {aba === 'prof' && (
-          <Estado estado={profs} vazio={<EmptyView titulo="Nenhum profissional encontrado" texto="Tente outro nome ou especialidade." />}>
+          <Estado estado={profs} vazio={<EmptyView titulo="Ainda não há profissionais cadastrados" texto={debounce ? 'Tente outro nome ou especialidade.' : 'Assim que o administrador cadastrar médicos na rede, eles aparecerão aqui.'} />}>
             {(l) => l.map((x) => (
               <Card key={x.id} style={{ gap: 6 }}>
                 <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
@@ -224,6 +224,7 @@ export function PerfilScreen() {
   const { scale, setScale } = useA11y();
   const { aviso, confirmar } = useFeedback();
   const eh = usuario.perfil === 'paciente';
+  const ehAdmin = usuario.perfil === 'admin';
   const eu = useAsync(() => api.eu(), [], { recarregarAoFocar: true });
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState({});
@@ -250,7 +251,7 @@ export function PerfilScreen() {
     <Screen>
       <View style={{ flexDirection: 'row', gap: 14, alignItems: 'center', marginBottom: 16 }}>
         <Avatar nome={d.nome} size={68} />
-        <View style={{ flex: 1 }}><T size={22} weight="800">{d.nome}</T><T color={colors.muted}>{eh ? 'Paciente' : 'Profissional de saúde'}</T></View>
+        <View style={{ flex: 1 }}><T size={22} weight="800">{d.nome}</T><T color={colors.muted}>{eh ? 'Paciente' : ehAdmin ? 'Administrador' : 'Profissional de saúde'}</T></View>
       </View>
       <Estado estado={eu}>
         {() => edit ? (
@@ -271,6 +272,9 @@ export function PerfilScreen() {
                 <Linha rotulo="Nascimento" valor={fmtData(d.nascimento)} />
                 <Linha rotulo="Telefone" valor={d.telefone} />
                 <Linha rotulo="E-mail" valor={d.email} />
+              </>) : ehAdmin ? (<>
+                <Linha rotulo="Perfil" valor="Administrador" />
+                <Linha rotulo="E-mail" valor={d.email || '—'} />
               </>) : (<>
                 <Linha rotulo="Matrícula" valor={d.matricula} />
                 <Linha rotulo="Registro" valor={d.crm} />

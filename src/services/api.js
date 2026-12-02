@@ -53,5 +53,7 @@ export const api = {
   triagens: () => request('GET', '/triagens'),
   notificacoes: () => request('GET', '/notificacoes'),
   lerNotificacoes: () => request('PATCH', '/notificacoes/ler-todas'),
+  adminProfissionais: () => request('GET', '/admin/profissionais'),
+  criarProfissional: (d) => request('POST', '/admin/profissionais', d),
 };
 export { ApiError };

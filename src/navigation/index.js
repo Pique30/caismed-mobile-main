@@ -12,6 +12,7 @@ import { BuscarScreen, ConsultasScreen, DetalheConsultaScreen, InicioScreen, Not
 import { AgendarScreen } from '../screens/agendar';
 import { TriagemScreen } from '../screens/triagem';
 import { AgendaProScreen } from '../screens/profissional';
+import { AdminProfissionaisScreen } from '../screens/admin';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -28,6 +29,10 @@ const ITENS_PACIENTE = [
 const ITENS_PROFISSIONAL = [
   ['Agenda', AgendaProScreen, 'Agenda', 'calendar'],
   ['PerfilPro', PerfilScreen, 'Perfil', 'person'],
+];
+const ITENS_ADMIN = [
+  ['ProfissionaisAdmin', AdminProfissionaisScreen, 'Profissionais', 'people'],
+  ['PerfilAdmin', PerfilScreen, 'Perfil', 'person'],
 ];
 
 function Abas({ itens }) {
@@ -51,6 +56,7 @@ function Abas({ itens }) {
 }
 const AbasPaciente = () => <Abas itens={ITENS_PACIENTE} />;
 const AbasProfissional = () => <Abas itens={ITENS_PROFISSIONAL} />;
+const AbasAdmin = () => <Abas itens={ITENS_ADMIN} />;
 
 export default function Navegacao() {
   const { usuario, pronto } = useAuth();
@@ -68,6 +74,10 @@ export default function Navegacao() {
           <Stack.Screen name="Agendar" component={AgendarScreen} options={{ title: 'Agendar consulta' }} />
           <Stack.Screen name="DetalheConsulta" component={DetalheConsultaScreen} options={{ title: 'Consulta' }} />
           <Stack.Screen name="Notificacoes" component={NotificacoesScreen} options={{ title: 'Notificações' }} />
+        </Stack.Navigator>
+      ) : usuario.perfil === 'admin' ? (
+        <Stack.Navigator screenOptions={cabecalho}>
+          <Stack.Screen name="Abas" component={AbasAdmin} options={{ headerShown: false }} />
         </Stack.Navigator>
       ) : (
         <Stack.Navigator screenOptions={cabecalho}>

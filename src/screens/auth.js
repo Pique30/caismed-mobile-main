@@ -35,18 +35,31 @@ export function LoginScreen({ navigation }) {
   const [carregando, setCarregando] = useState(false);
 
   const enviar = async (l = login, s = senha, p = perfil) => {
+    const loginLimpo = String(l || '').trim();
+    const perfilEfetivo = loginLimpo.includes('@') ? 'admin' : p;
     const e = {};
-    if (p === 'paciente' ? !cpfValido(l) : !soDigitos(l)) e.login = p === 'paciente' ? 'CPF inválido. Confira os 11 números.' : 'Informe a matrícula.';
+    if (perfilEfetivo === 'paciente') {
+      if (!cpfValido(loginLimpo)) e.login = 'CPF inválido. Confira os 11 números.';
+    } else if (perfilEfetivo === 'admin') {
+      if (!emailValido(loginLimpo)) e.login = 'Informe um e-mail de administrador válido.';
+    } else if (!soDigitos(loginLimpo)) {
+      e.login = 'Informe a matrícula.';
+    }
     if (!s) e.senha = 'Informe a senha.';
     setErros(e); setErroGeral('');
     if (Object.keys(e).length) return;
     setCarregando(true);
-    try { await entrar(p, l, s); }
+    try { await entrar(perfilEfetivo, loginLimpo, s); }
     catch (err) { setErroGeral(err.message); }
     finally { setCarregando(false); }
   };
   const demo = () => {
-    const d = perfil === 'paciente' ? ['390.533.447-05', '123456'] : ['2001', 'caismed123'];
+    const d =
+      perfil === 'admin'
+        ? ['admin@caismed.com.br', 'admin123']
+        : perfil === 'profissional'
+          ? ['2001', 'caismed123']
+          : ['390.533.447-05', '123456'];
     setLogin(d[0]); setSenha(d[1]); enviar(d[0], d[1], perfil);
   };
 
@@ -57,12 +70,24 @@ export function LoginScreen({ navigation }) {
         <Titulo>Acesse sua conta</Titulo>
         {aviso ? <Faixa tipo="aviso">{aviso}</Faixa> : null}
         <View style={{ marginVertical: 12 }}>
-          <Segmented opcoes={[{ id: 'paciente', label: 'Paciente' }, { id: 'profissional', label: 'Profissional' }]} valor={perfil} onChange={(p) => { setPerfil(p); setLogin(''); setSenha(''); setErros({}); setErroGeral(''); }} />
+          <Segmented
+            opcoes={[
+              { id: 'paciente', label: 'Paciente' },
+              { id: 'profissional', label: 'Profissional' },
+              { id: 'admin', label: 'Admin' },
+            ]}
+            valor={perfil}
+            onChange={(p) => { setPerfil(p); setLogin(''); setSenha(''); setErros({}); setErroGeral(''); }}
+          />
         </View>
         {erroGeral ? <Faixa>{erroGeral}</Faixa> : null}
-        {perfil === 'paciente'
-          ? <Field label="CPF" value={login} onChangeText={setLogin} mask={maskCPF} keyboardType="number-pad" placeholder="000.000.000-00" error={erros.login} />
-          : <Field label="Matrícula" value={login} onChangeText={setLogin} keyboardType="number-pad" placeholder="Ex.: 2001" error={erros.login} />}
+        {perfil === 'paciente' ? (
+          <Field label="CPF" value={login} onChangeText={setLogin} mask={maskCPF} keyboardType="number-pad" placeholder="000.000.000-00" error={erros.login} />
+        ) : perfil === 'admin' ? (
+          <Field label="E-mail do administrador" value={login} onChangeText={setLogin} keyboardType="email-address" placeholder="admin@caismed.com.br" error={erros.login} />
+        ) : (
+          <Field label="Matrícula" value={login} onChangeText={setLogin} keyboardType="number-pad" placeholder="Ex.: 2001" error={erros.login} />
+        )}
         <Field label="Senha" value={senha} onChangeText={setSenha} secure error={erros.senha} onSubmitEditing={() => enviar()} returnKeyType="go" />
         <Button title="Entrar" onPress={() => enviar()} loading={carregando} />
         {USE_MOCK ? <Button title="Entrar com a Conta de Demonstração" variant="outline" onPress={demo} disabled={carregando} style={{ marginTop: 12 }} /> : null}

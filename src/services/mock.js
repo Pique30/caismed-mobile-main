@@ -4,7 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { addDias, agoraMin, hojeISO, horasAte, parseISO, soDigitos } from '../utils';
 
-const CHAVE = 'caismed_mock_db_v1';
+const CHAVE = 'caismed_mock_db_v2';
 export class ApiError extends Error {
   constructor(status, message, code) { super(message); this.status = status; this.code = code; }
 }
@@ -30,25 +30,20 @@ const CLINICAS = [
   { id: 'u3', nome: 'CaisMed Paulista', bairro: 'Centro', cidade: 'Paulista', endereco: 'Av. Duque de Caxias, 430', telefone: '(81) 3000-1003', horario: 'Seg a Sex, 7h às 18h' },
 ];
 const blk = (clinicaId, dias, inicio, fim, duracao = 30) => ({ clinicaId, dias, inicio, fim, duracao });
-const PROFISSIONAIS = [
-  { id: 'm1', nome: 'Dra. Helena Cavalcanti', matricula: '2001', senha: 'caismed123', crm: 'CRM-PE 12345', especialidades: ['clinico_geral'], nota: 4.9, bio: 'Clínica geral com foco em prevenção e doenças crônicas.', disp: [blk('u1', [1, 3, 5], '08:00', '12:00'), blk('u2', [2, 4], '13:00', '17:00')] },
-  { id: 'm2', nome: 'Dr. Rafael Albuquerque', matricula: '2002', senha: 'caismed123', crm: 'CRM-PE 23456', especialidades: ['pediatria'], nota: 4.8, bio: 'Pediatra, atende de recém-nascidos a adolescentes.', disp: [blk('u1', [1, 2, 3, 4], '08:00', '12:00'), blk('u3', [5], '08:00', '12:00')] },
-  { id: 'm3', nome: 'Dra. Camila Torres', matricula: '2003', senha: 'caismed123', crm: 'CRM-PE 34567', especialidades: ['dermatologia'], nota: 4.7, bio: 'Dermatologista clínica e estética.', disp: [blk('u1', [2, 4], '13:00', '17:00')] },
-  { id: 'm4', nome: 'Dr. Bruno Teixeira', matricula: '2004', senha: 'caismed123', crm: 'CRM-PE 45678', especialidades: ['cardiologia'], nota: 4.9, bio: 'Cardiologista, check-up e risco cardiovascular.', disp: [blk('u2', [1, 2, 3], '08:00', '12:00')] },
-  { id: 'm5', nome: 'Dr. André Lacerda', matricula: '2005', senha: 'caismed123', crm: 'CRM-PE 56789', especialidades: ['ortopedia'], nota: 4.6, bio: 'Ortopedista, lesões esportivas e coluna.', disp: [blk('u2', [4, 5], '08:00', '12:00')] },
-  { id: 'm6', nome: 'Dra. Luíza Barros', matricula: '2006', senha: 'caismed123', crm: 'CRM-PE 67890', especialidades: ['ginecologia'], nota: 4.8, bio: 'Ginecologista e obstetra.', disp: [blk('u3', [1, 3], '13:00', '17:00')] },
-  { id: 'm7', nome: 'Dr. Tiago Menezes', matricula: '2007', senha: 'caismed123', crm: 'CRM-PE 78901', especialidades: ['clinico_geral'], nota: 4.5, bio: 'Clínico geral, rotina e urgências leves.', disp: [blk('u3', [1, 2, 3, 4, 5], '08:00', '12:00')] },
+const ADMINS = [
+  { id: 'adm-demo', nome: 'Administrador CaisMed', email: 'admin@caismed.com.br', senha: 'admin123' },
 ];
 
-function proximoDia(dias, de) { for (let i = 0; i < 21; i++) { const d = addDias(de, i); if (dias.includes(parseISO(d).getDay())) return d; } return de; }
 function semente() {
-  const hoje = hojeISO();
-  const pid = 'p-demo';
-  const db = { pacientes: [{ id: pid, nome: 'Maria Oliveira', cpf: '39053344705', nascimento: '1958-04-12', telefone: '(81) 99999-0000', email: 'maria@exemplo.com', senha: '123456', criadoEm: agora() }], profissionais: PROFISSIONAIS, consultas: [], triagens: [], notificacoes: [], tokens: {} };
-  db.consultas.push({ id: uid(), pacienteId: pid, profissionalId: 'm1', clinicaId: 'u1', especialidade: 'clinico_geral', data: proximoDia([1, 3, 5], addDias(hoje, 2)), hora: '09:00', status: 'agendada', valor: 180, criadoEm: agora() });
-  db.consultas.push({ id: uid(), pacienteId: pid, profissionalId: 'm4', clinicaId: 'u2', especialidade: 'cardiologia', data: addDias(hoje, -12), hora: '08:30', status: 'concluida', valor: 260, criadoEm: agora() });
-  db.notificacoes.push({ id: uid(), para: `paciente:${pid}`, titulo: 'Bem-vinda à CaisMed', texto: 'Sua conta está pronta. Agende consultas e converse com a pré-triagem.', quando: agora(), lida: false });
-  return db;
+  return {
+    admins: ADMINS,
+    pacientes: [],
+    profissionais: [],
+    consultas: [],
+    triagens: [],
+    notificacoes: [],
+    tokens: {},
+  };
 }
 async function carregar() {
   const raw = await AsyncStorage.getItem(CHAVE);
@@ -152,18 +147,28 @@ function analisarTriagem({ descricao, duracao, intensidade, detalhes, historico 
       : 'Para avaliar melhor o que você descreveu sem arriscar um palpite impreciso, o melhor caminho é começar com um Clínico Geral.';
   }
 
+  const recomendacoes = recs.map((r, i) => ({
+    especialidade: r.esp,
+    nome: ESPECIALIDADES.find((e) => e.id === r.esp).nome,
+    prioridade: i + 1,
+    motivo: r.motivo,
+    medicos: db ? medicosDaEspecialidade(db, r.esp, foco) : [],
+  }));
+  const semRede = !db || !db.profissionais.length;
+  const semEsp = !recomendacoes.some((r) => r.medicos.length > 0);
+  const avisoProfissionais = semRede
+    ? 'Ainda não há profissionais cadastrados no sistema. Assim que o administrador cadastrar médicos, eles aparecerão aqui para agendamento.'
+    : semEsp
+      ? 'Ainda não há profissionais cadastrados para esta especialidade no momento.'
+      : null;
+
   return {
     resposta,
-    recomendacoes: recs.map((r, i) => ({
-      especialidade: r.esp,
-      nome: ESPECIALIDADES.find((e) => e.id === r.esp).nome,
-      prioridade: i + 1,
-      motivo: r.motivo,
-      medicos: db ? medicosDaEspecialidade(db, r.esp, foco) : [],
-    })),
+    recomendacoes,
     nivelAtencao: nivel,
-    orientacao,
+    orientacao: avisoProfissionais && nivel !== 'urgente' ? avisoProfissionais : orientacao,
     aviso: 'Esta é uma orientação inicial gerada por inteligência artificial. Ela não substitui a avaliação de um médico.',
+    avisoProfissionais,
   };
 }
 
@@ -188,8 +193,15 @@ export async function mockRequest(method, path, body, token) {
   }
   if (R('POST', '/auth/login')) {
     const { perfil = 'paciente', login, senha } = body || {};
-    const u = perfil === 'paciente' ? db.pacientes.find((p) => p.cpf === soDigitos(login)) : db.profissionais.find((p) => p.matricula === String(login).trim());
-    if (!u || u.senha !== senha) throw new ApiError(401, perfil === 'paciente' ? 'CPF ou senha incorretos.' : 'Matrícula ou senha incorretas.');
+    const u =
+      perfil === 'paciente'
+        ? db.pacientes.find((p) => p.cpf === soDigitos(login))
+        : perfil === 'admin'
+          ? (db.admins || ADMINS).find((a) => a.email === String(login || '').trim().toLowerCase())
+          : db.profissionais.find((p) => p.matricula === String(login).trim());
+    if (!u || u.senha !== senha) {
+      throw new ApiError(401, perfil === 'paciente' ? 'CPF ou senha incorretos.' : perfil === 'admin' ? 'E-mail ou senha de administrador incorretos.' : 'Matrícula ou senha incorretas.');
+    }
     const t = uid(); db.tokens[t] = { perfil, id: u.id }; await salvar(db);
     return { token: t, usuario: { id: u.id, nome: u.nome, perfil } };
   }
@@ -202,7 +214,46 @@ export async function mockRequest(method, path, body, token) {
   const eh = (perfil) => { if (sessao.perfil !== perfil) throw new ApiError(403, 'Você não tem permissão para esta ação.'); };
   const chave = `${sessao.perfil}:${sessao.id}`;
 
-  if (R('GET', '/auth/me')) { const u = sessao.perfil === 'paciente' ? db.pacientes.find((p) => p.id === sessao.id) : db.profissionais.find((p) => p.id === sessao.id); if (!u) throw new ApiError(401, 'Sessão inválida.', 'SESSAO'); const { senha, ...resto } = u; return { ...resto, perfil: sessao.perfil }; }
+  if (R('GET', '/auth/me')) {
+    const u =
+      sessao.perfil === 'paciente'
+        ? db.pacientes.find((p) => p.id === sessao.id)
+        : sessao.perfil === 'admin'
+          ? (db.admins || ADMINS).find((a) => a.id === sessao.id)
+          : db.profissionais.find((p) => p.id === sessao.id);
+    if (!u) throw new ApiError(401, 'Sessão inválida.', 'SESSAO');
+    const { senha, ...resto } = u;
+    return { ...resto, perfil: sessao.perfil };
+  }
+  if (R('GET', '/admin/profissionais')) {
+    eh('admin');
+    return db.profissionais.map(({ senha, disp, ...p }) => ({
+      ...p,
+      ativo: true,
+      clinicas: [...new Set((disp || []).map((b) => b.clinicaId))],
+      proximo: (() => {
+        for (let i = 0; i < 30; i++) {
+          const d = addDias(hojeISO(), i);
+          const s = slotsDoDia({ ...p, disp: disp || [] }, db, d).find((z) => z.disponivel);
+          if (s) return { data: d, hora: s.hora, clinicaId: s.clinicaId };
+        }
+        return null;
+      })(),
+    }));
+  }
+  if (R('POST', '/admin/profissionais')) {
+    eh('admin');
+    const { nome, email, senha, matricula, crm, especialidade, especialidades, clinicaId, bio = '' } = body || {};
+    const esps = especialidades?.length ? especialidades : especialidade ? [especialidade] : [];
+    if (!nome || !senha || !matricula || !crm || !esps.length) throw new ApiError(422, 'Preencha os dados obrigatórios do profissional.');
+    if (db.profissionais.some((p) => p.matricula === String(matricula).trim())) throw new ApiError(409, 'Já existe um profissional com esta matrícula.');
+    const disp = clinicaId ? [blk(clinicaId, [1, 2, 3, 4, 5], '08:00', '12:00'), blk(clinicaId, [1, 2, 3, 4, 5], '13:00', '17:00')] : [];
+    const novo = { id: `m-${uid()}`, nome: nome.trim(), email: (email || '').trim().toLowerCase(), senha, matricula: String(matricula).trim(), crm: crm.trim(), especialidades: esps, nota: 5.0, bio, disp };
+    db.profissionais.push(novo);
+    await salvar(db);
+    const { senha: _s, disp: _d, ...out } = novo;
+    return { ...out, ativo: true, clinicas: clinicaId ? [clinicaId] : [], proximo: null };
+  }
   if (R('PUT', '/pacientes/me')) { eh('paciente'); const p = db.pacientes.find((y) => y.id === sessao.id); ['nome', 'telefone', 'email', 'nascimento'].forEach((k) => body[k] !== undefined && (p[k] = body[k])); if (body.senha) p.senha = body.senha; await salvar(db); const { senha, ...r } = p; return { ...r, perfil: 'paciente' }; }
   if (R('GET', '/profissionais')) {
     const t = semAcento(q.q);

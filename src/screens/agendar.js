@@ -150,12 +150,21 @@ export function AgendarScreen({ route, navigation }) {
           {esps.map((e) => <Opcao key={e.id} titulo={e.nome} sub={e.descricao} extra={brl(e.valor)} ativo={e.id === S.especialidade} onPress={() => { setS((x) => ({ ...x, especialidade: e.id, profissionalId: '', data: '', hora: '' })); proximo(); }} />)}
         </View>
       )}
-      {passo === 'clinica' && (
-        <View style={{ gap: 10 }}>
-          <Opcao titulo="Qualquer clínica" sub="Mostra os profissionais de toda a rede" icone="location" ativo={S.qualquer} onPress={() => { setS((x) => ({ ...x, qualquer: true, clinicaId: '', profissionalId: '', data: '', hora: '' })); proximo(); }} />
-          {clinicas.filter((c) => profs.some((x) => x.especialidades.includes(S.especialidade) && x.clinicas.includes(c.id))).map((c) => <Opcao key={c.id} titulo={c.nome} sub={`${c.endereco}, ${c.bairro}`} extra={c.horario} ativo={!S.qualquer && c.id === S.clinicaId} icone="business" onPress={() => { setS((x) => ({ ...x, qualquer: false, clinicaId: c.id, profissionalId: '', data: '', hora: '' })); proximo(); }} />)}
-        </View>
-      )}
+      {passo === 'clinica' && (() => {
+        const disponiveis = clinicas.filter((c) => profs.some((x) => x.especialidades.includes(S.especialidade) && x.clinicas.includes(c.id)));
+        if (!profs.length) {
+          return <EmptyView titulo="Ainda não há profissionais cadastrados" texto="Assim que o administrador cadastrar médicos na rede, as clínicas e horários aparecerão aqui." />;
+        }
+        if (!disponiveis.length) {
+          return <EmptyView titulo="Sem profissionais para esta especialidade" texto="Volte uma etapa e escolha outra especialidade ou tente mais tarde." />;
+        }
+        return (
+          <View style={{ gap: 10 }}>
+            <Opcao titulo="Qualquer clínica" sub="Mostra os profissionais de toda a rede" icone="location" ativo={S.qualquer} onPress={() => { setS((x) => ({ ...x, qualquer: true, clinicaId: '', profissionalId: '', data: '', hora: '' })); proximo(); }} />
+            {disponiveis.map((c) => <Opcao key={c.id} titulo={c.nome} sub={`${c.endereco}, ${c.bairro}`} extra={c.horario} ativo={!S.qualquer && c.id === S.clinicaId} icone="business" onPress={() => { setS((x) => ({ ...x, qualquer: false, clinicaId: c.id, profissionalId: '', data: '', hora: '' })); proximo(); }} />)}
+          </View>
+        );
+      })()}
       {passo === 'prof' && (() => {
         const l = profs.filter((x) => x.especialidades.includes(S.especialidade) && (S.qualquer || x.clinicas.includes(S.clinicaId)));
         return l.length ? (
@@ -172,7 +181,7 @@ export function AgendarScreen({ route, navigation }) {
               </Card>
             ))}
           </View>
-        ) : <EmptyView titulo="Nenhum profissional encontrado" texto="Volte uma etapa e escolha outra clínica ou especialidade." />;
+        ) : <EmptyView titulo={!profs.length ? 'Ainda não há profissionais cadastrados' : 'Nenhum profissional encontrado'} texto={!profs.length ? 'Assim que o administrador cadastrar médicos, eles aparecerão aqui.' : 'Volte uma etapa e escolha outra clínica ou especialidade.'} />;
       })()}
       {passo === 'horario' && prof && <PassoHorario prof={prof} clinicaId={S.qualquer ? '' : S.clinicaId} valor={S} onPick={(data, hora, cid) => setS((x) => ({ ...x, data, hora, clinicaId: cid, qualquer: false }))} />}
       {passo === 'revisar' && (
